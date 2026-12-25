@@ -5,6 +5,10 @@
 
 ---
 
+## Offline dataset check
+
+Run `python scripts/run_evals.py --dataset datasets/qa_groundtruth.json --validate-only` with standard Python to check the structure of every question and answer before spending API credits. Invalid rows exit with an error. This check does not evaluate model quality.
+
 ## Overview
 
 A comprehensive evaluation framework for LLM applications and AI agents, built around three core pillars:

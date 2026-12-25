@@ -19,8 +19,7 @@ from pathlib import Path
 # Allow imports from project root
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from evals.judge import batch_evaluate
-from evals.hallucination import run_hallucination_eval
+
 
 
 def main():
@@ -31,17 +30,28 @@ def main():
     parser.add_argument("--output", default=None, help="Output JSON file for results (optional)")
     parser.add_argument("--skip-judge", action="store_true", help="Skip LLM judge evaluation")
     parser.add_argument("--skip-hallucination", action="store_true", help="Skip hallucination evaluation")
+    parser.add_argument("--validate-only", action="store_true", help="Check dataset offline without API calls")
     args = parser.parse_args()
 
     # Load dataset
-    with open(args.dataset) as f:
+    with open(args.dataset, encoding="utf-8") as f:
         samples = json.load(f)
+    if not isinstance(samples, list) or not samples:
+        parser.error("Expected a nonempty JSON array.")
+    for index, record in enumerate(samples, 1):
+        for field in ("question", "answer"):
+            if not isinstance(record, dict) or not isinstance(record.get(field), str) or not record[field].strip():
+                parser.error(f"Row {index} requires a nonempty {field}.")
+    if args.validate_only:
+        print(f"Validated {len(samples)} records offline.")
+        return
     print(f"\n📂 Loaded {len(samples)} samples from {args.dataset}\n")
 
     results = {"dataset": args.dataset, "n_samples": len(samples)}
 
     # --- LLM Judge Evaluation ---
     if not args.skip_judge:
+        from evals.judge import batch_evaluate
         print("🧑‍⚖️  Running LLM-as-a-Judge evaluation...")
         judge_results = batch_evaluate(samples)
         avg_overall = sum(r["eval"]["overall"] for r in judge_results) / len(judge_results)
@@ -53,6 +63,7 @@ def main():
 
     # --- Hallucination Evaluation ---
     if not args.skip_hallucination:
+        from evals.hallucination import run_hallucination_eval
         print(f"🔍 Running hallucination detection (method={args.method})...")
         hal_samples = [s for s in samples if s.get("context")]
         if hal_samples:
